@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'home_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'cihaz_ekle.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -10,258 +11,187 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
+  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _surnameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  final _formKey = GlobalKey<FormState>();
-  String _message = '';
-  bool _isLoading = false;
-
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  bool _isLoading = false;
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-      _message = '';
-    });
+    setState(() => _isLoading = true);
 
     try {
       UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
-        password: _passwordController.text,
+        password: _passwordController.text.trim(),
       );
 
-      // Gerekirse burada Firestore'a da kullanıcıyı kaydedebilirsin
+      final user = userCredential.user;
+      if (user != null) {
+        await _firestore.collection("users").doc(user.uid).set({
+          'name': _nameController.text.trim(),
+          'surname': _surnameController.text.trim(),
+          'email': _emailController.text.trim(),
+          'uid': user.uid,
+          'devices': [],
+          'createdAt': FieldValue.serverTimestamp(),
+        });
 
-      setState(() {
-        _message = 'Kayıt başarılı! Hoş geldin, ${userCredential.user?.email}';
-      });
-
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const HomePage()),
-        );
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const CihazEkleSayfasi()),
+          );
+        }
       }
     } on FirebaseAuthException catch (e) {
-      String errorMsg = 'Bir hata oluştu.';
-      if (e.code == 'email-already-in-use') {
-        errorMsg = 'Bu e-posta adresi zaten kullanılıyor.';
-      } else if (e.code == 'invalid-email') {
-        errorMsg = 'Geçersiz e-posta adresi.';
-      } else if (e.code == 'weak-password') {
-        errorMsg = 'Şifre çok zayıf.';
-      }
-      setState(() {
-        _message = errorMsg;
-      });
-    } catch (e) {
-      setState(() {
-        _message = 'Hata: $e';
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_getErrorMessage(e)),
+          backgroundColor: Colors.red,
+        ),
+      );
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
+    }
+  }
+
+  String _getErrorMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'email-already-in-use':
+        return 'Bu e-posta zaten kullanılıyor';
+      case 'invalid-email':
+        return 'Geçersiz e-posta';
+      case 'weak-password':
+        return 'Şifre zayıf';
+      default:
+        return 'Hata: ${e.message}';
     }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _surnameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
+  InputDecoration _inputDecoration(String label, IconData icon) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: Colors.blue.shade700),
+    filled: true,
+    fillColor: Colors.blue.shade50,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: Colors.blue.shade700, width: 2),
+    ),
+    contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+    floatingLabelStyle: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.grey.shade100,
       body: SafeArea(
         child: Stack(
           children: [
             Center(
               child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
-                  constraints: const BoxConstraints(maxWidth: 400),
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade400, width: 1.5),
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        color: Colors.black.withOpacity(0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
                   child: Form(
                     key: _formKey,
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(height: 40),
                         const Text(
                           'Kayıt Ol',
                           style: TextStyle(
-                            color: Colors.black87,
-                            fontSize: 28,
+                            fontSize: 32,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
+                            color: Color(0xFF2C3E50),
                           ),
                         ),
-                        const SizedBox(height: 30),
-
-                        // Ad
+                        const SizedBox(height: 28),
                         TextFormField(
                           controller: _nameController,
-                          keyboardType: TextInputType.name,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Ad boş olamaz';
-                            }
-                            if (value.trim().length < 3) {
-                              return 'Ad en az 3 karakter olmalı';
-                            }
-                            return null;
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'Ad',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.person),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          validator: (v) => v == null || v.trim().length < 2 ? 'İsim geçersiz' : null,
+                          decoration: _inputDecoration('Ad', Icons.person),
                         ),
-                        const SizedBox(height: 20),
-
-                        // E-posta
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _surnameController,
+                          validator: (v) => v == null || v.trim().length < 2 ? 'Soyad geçersiz' : null,
+                          decoration: _inputDecoration('Soyad', Icons.person_outline),
+                        ),
+                        const SizedBox(height: 16),
                         TextFormField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'E-posta boş olamaz';
-                            }
-                            if (!value.contains('@')) {
-                              return 'Geçerli bir e-posta giriniz';
-                            }
-                            return null;
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'E-posta',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.email),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          validator: (v) => v != null && v.contains('@') ? null : 'Geçerli e-posta girin',
+                          decoration: _inputDecoration('E-posta', Icons.email),
                         ),
-                        const SizedBox(height: 20),
-
-                        // Şifre
+                        const SizedBox(height: 16),
                         TextFormField(
                           controller: _passwordController,
                           obscureText: true,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Şifre boş olamaz';
-                            }
-                            if (value.length < 6) {
-                              return 'Şifre en az 6 karakter olmalı';
-                            }
-                            return null;
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'Şifre',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.lock),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          validator: (v) => v != null && v.length >= 6 ? null : 'Şifre en az 6 karakter olmalı',
+                          decoration: _inputDecoration('Şifre', Icons.lock),
                         ),
-                        const SizedBox(height: 20),
-
-                        // Şifre tekrar
+                        const SizedBox(height: 16),
                         TextFormField(
                           controller: _confirmPasswordController,
                           obscureText: true,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Şifre tekrar boş olamaz';
-                            }
-                            if (value != _passwordController.text) {
-                              return 'Şifreler uyuşmuyor';
-                            }
-                            return null;
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'Şifre Tekrar',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          validator: (v) => v == _passwordController.text ? null : 'Şifreler eşleşmiyor',
+                          decoration: _inputDecoration('Şifre Tekrar', Icons.lock_outline),
                         ),
-                        const SizedBox(height: 30),
-
-                        // Kayıt ol butonu
+                        const SizedBox(height: 28),
                         SizedBox(
                           width: double.infinity,
-                          height: 50,
+                          height: 52,
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _register,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
+                              backgroundColor: Color(0xFF2C3E50),
+                              elevation: 8,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              elevation: 4,
                             ),
                             child: _isLoading
                                 ? const CircularProgressIndicator(color: Colors.white)
                                 : const Text(
                               'Kayıt Ol',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Mesaj
-                        Text(
-                          _message,
-                          style: TextStyle(
-                            color: _message.contains('başarılı') ? Colors.green : Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
                           ),
                         ),
                       ],
@@ -270,17 +200,12 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
             ),
-
-            // Geri tuşu
             Positioned(
-              top: 10,
-              left: 10,
+              top: 14,
+              left: 14,
               child: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.grey),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                tooltip: 'Geri',
+                icon: Icon(Icons.arrow_back_ios_new, color: Colors.blue.shade700),
+                onPressed: () => Navigator.pop(context),
               ),
             ),
           ],

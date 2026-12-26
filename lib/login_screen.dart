@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'home_page.dart';
+import 'cihaz_ekle.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -14,9 +14,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  String _message = '';
   bool _isLoading = false;
-
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   Future<void> _login() async {
@@ -24,7 +22,6 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() {
       _isLoading = true;
-      _message = '';
     });
 
     try {
@@ -32,22 +29,16 @@ class _LoginPageState extends State<LoginPage> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-
       _onLoginSuccess(userCredential.user);
     } on FirebaseAuthException catch (e) {
-      // Eğer hata olsa bile kullanıcı giriş yapmış olabilir
       final fallbackUser = _auth.currentUser;
       if (fallbackUser != null) {
         _onLoginSuccess(fallbackUser);
       } else {
-        setState(() {
-          _message = _getErrorMessage(e);
-        });
+        _showMessage(_getErrorMessage(e), success: false);
       }
     } catch (e) {
-      setState(() {
-        _message = 'Bir hata oluştu: $e';
-      });
+      _showMessage('Bir hata oluştu: $e', success: false);
     } finally {
       setState(() {
         _isLoading = false;
@@ -55,18 +46,26 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _onLoginSuccess(User? user) {
+  void _onLoginSuccess(User? user) async {
     if (user != null) {
-      setState(() {
-        _message = 'Giriş başarılı! Hoş geldiniz, ${user.email}';
-      });
+      await Future.delayed(const Duration(milliseconds: 500));
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomePage()),
+          MaterialPageRoute(builder: (context) => const CihazEkleSayfasi()),
         );
       }
     }
+  }
+
+  void _showMessage(String msg, {required bool success}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: success ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   String _getErrorMessage(FirebaseAuthException e) {
@@ -89,27 +88,54 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  InputDecoration _inputDecoration({required String label, required IconData icon}) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: Colors.blue.shade700),
+      filled: true,
+      fillColor: Colors.blue.shade50,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.blue.shade700, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.redAccent, width: 2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.redAccent, width: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+      floatingLabelStyle: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.grey.shade100,
       body: SafeArea(
         child: Stack(
           children: [
             Center(
               child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
-                  constraints: const BoxConstraints(maxWidth: 400),
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade400, width: 1.5),
+                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        color: Colors.black.withOpacity(0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
@@ -118,18 +144,19 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(height: 40),
-                        const Text(
+                        const SizedBox(height: 16),
+                        Text(
                           'Giriş Yap',
                           style: TextStyle(
-                            color: Colors.black87,
-                            fontSize: 28,
+                            color: Color(0xFF2C3E50),
+                            fontSize: 32,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
+                            letterSpacing: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 30),
+                        const SizedBox(height: 28),
 
+                        // Email
                         TextFormField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -142,20 +169,11 @@ class _LoginPageState extends State<LoginPage> {
                             }
                             return null;
                           },
-                          decoration: InputDecoration(
-                            labelText: 'E-posta',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.email),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          decoration: _inputDecoration(label: 'E-posta', icon: Icons.email),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 22),
 
+                        // Password
                         TextFormField(
                           controller: _passwordController,
                           obscureText: true,
@@ -168,34 +186,38 @@ class _LoginPageState extends State<LoginPage> {
                             }
                             return null;
                           },
-                          decoration: InputDecoration(
-                            labelText: 'Şifre',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: const Icon(Icons.lock),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Colors.blue, width: 2),
-                            ),
-                          ),
+                          decoration: _inputDecoration(label: 'Şifre', icon: Icons.lock),
                         ),
-                        const SizedBox(height: 30),
+                        const SizedBox(height: 34),
 
+                        // Login button
                         SizedBox(
                           width: double.infinity,
-                          height: 50,
+                          height: 52,
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _login,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
+                              backgroundColor: Color(0xFF2C3E50),
+                              elevation: 8,
+                              shadowColor: Colors.blue.shade200,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              elevation: 4,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              textStyle: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             child: _isLoading
-                                ? const CircularProgressIndicator(color: Colors.white)
+                                ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 3,
+                              ),
+                            )
                                 : const Text(
                               'Giriş Yap',
                               style: TextStyle(
@@ -206,17 +228,6 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                         ),
-
-                        const SizedBox(height: 20),
-
-                        Text(
-                          _message,
-                          style: TextStyle(
-                            color: _message.contains('Hoş geldiniz') ? Colors.green : Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        )
                       ],
                     ),
                   ),
@@ -224,15 +235,18 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
 
+            // Back button
             Positioned(
-              top: 10,
-              left: 10,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.grey),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                tooltip: 'Geri',
+              top: 14,
+              left: 14,
+              child: Material(
+                color: Colors.transparent,
+                child: IconButton(
+                  icon: Icon(Icons.arrow_back_ios_new, color: Colors.black
+                      , size: 26),
+                  onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Geri',
+                ),
               ),
             ),
           ],
